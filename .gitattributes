@@ -2,13 +2,17 @@
 # left out of any release zip generated from a tag. Keep this list
 # aligned with what the merchant runtime needs (composer.json,
 # registration.php, the main code dirs) and drop everything that's
-# repo-only.
+# repo-only. `.release-allowlist` names what may ship; the
+# artefact-allowlist workflow fails a PR whose archive holds anything else.
+# A leading "/" anchors an entry to the repo root.
 
 # Folders
 .git/                   export-ignore
 .github/                export-ignore
 .worktrees/             export-ignore
 dev/                    export-ignore
+/docs/                  export-ignore
+/e2e/                   export-ignore
 scripts/                export-ignore
 Test/                   export-ignore
 
@@ -24,12 +28,16 @@ CODEOWNERS              export-ignore
 README.md               export-ignore
 AGENTS.md               export-ignore
 CLAUDE.md               export-ignore
-docs/agents/            export-ignore
+/.release-allowlist     export-ignore
 
 # Tooling configs (dev-only — not consumed by the merchant runtime)
+/.env.example           export-ignore
+/.next-major            export-ignore
 bumpver.toml            export-ignore
-docker-compose.yaml     export-ignore
+/docker-compose.yml     export-ignore
 Makefile                export-ignore
+/package.json           export-ignore
+/package-lock.json      export-ignore
 phpstan.neon            export-ignore
 phpunit.xml             export-ignore
 

@@ -1,0 +1,24 @@
+# Top-level entries the release artefact may contain. Merchants install
+# this module through Composer, which downloads `git archive` of the tag,
+# so `.gitattributes` export-ignore decides what ships. The
+# artefact-allowlist workflow fails a PR that ships anything not named here.
+# One entry per line; directories end with "/".
+
+composer.json
+registration.php
+
+Api/
+Block/
+Brand/
+Controller/
+Cron/
+Exception/
+Logger/
+Model/
+Observer/
+Plugin/
+Service/
+Setup/
+etc/
+i18n/
+view/
