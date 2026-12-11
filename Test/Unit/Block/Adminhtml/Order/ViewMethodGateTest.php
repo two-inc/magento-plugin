@@ -20,6 +20,8 @@ use Two\Gateway\Model\Two;
  */
 class ViewMethodGateTest extends TestCase
 {
+    private const TEMPLATE = __DIR__ . '/../../../../../view/adminhtml/templates/order/view/view.phtml';
+
     public static function cases(): array
     {
         return [
@@ -34,6 +36,14 @@ class ViewMethodGateTest extends TestCase
     #[DataProvider('cases')]
     public function testDetailsShowOnlyForThisModulesMethods(string $method, bool $expected, string $description): void
     {
+        $block = $this->block($method);
+
+        $this->assertSame($expected, $block->isTwoStackMethod(), $description);
+        $this->assertSame($expected, str_contains($this->render($block), 'Acme details'), $description);
+    }
+
+    private function block(string $method): View
+    {
         $payment = new class ($method) {
             public function __construct(private string $method)
             {
@@ -47,11 +57,30 @@ class ViewMethodGateTest extends TestCase
         $order = new Order();
         $order->setData('payment', $payment);
 
-        $block = (new \ReflectionClass(View::class))->newInstanceWithoutConstructor();
+        $block = $this->createPartialMock(
+            View::class,
+            ['getProductName', 'getTwoOrderSummary', 'getTwoOrderFulfillments']
+        );
+        $block->method('getProductName')->willReturn('Acme');
+        $block->method('getTwoOrderSummary')->willReturn(null);
+        $block->method('getTwoOrderFulfillments')->willReturn([]);
         (new \ReflectionProperty(View::class, 'overlayRegistry'))
             ->setValue($block, new BrandOverlayRegistry(['acme' => 'acme_payment']));
         $block->setData('order', $order);
 
-        $this->assertSame($expected, $block->isTwoStackMethod(), $description);
+        return $block;
+    }
+
+    private function render(View $block): string
+    {
+        ob_start();
+        try {
+            (static function (View $block): void {
+                include self::TEMPLATE;
+            })($block);
+        } finally {
+            $html = (string)ob_get_clean();
+        }
+        return $html;
     }
 }
