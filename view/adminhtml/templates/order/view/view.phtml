@@ -5,7 +5,7 @@
  */
 ?>
 <?php /* @var \Two\Gateway\Block\Adminhtml\Order\View $block */ ?>
-<?php if ($block->getMethod() == \Two\Gateway\Model\Two::CODE): ?>
+<?php if ($block->isTwoStackMethod()): ?>
     <?php $productName = $block->getProductName(); ?>
     <section class="admin__page-section order-view-account-information">
         <div class="admin__page-section-title">
