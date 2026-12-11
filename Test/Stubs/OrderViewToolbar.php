@@ -16,6 +16,12 @@ if (!class_exists(View::class, false)) {
         {
             return $this->getData('order');
         }
+
+        /** As core: the block escapes through its injected escaper. */
+        public function escapeHtml($data, $allowedTags = null)
+        {
+            return htmlspecialchars((string)$data, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
     }
 }
 
