@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Two\Gateway\Block\Adminhtml\Order;
 
 use Magento\Sales\Block\Adminhtml\Order\View as OrderView;
+use Two\Gateway\Api\BrandOverlayRegistryInterface;
 use Two\Gateway\Api\BrandRegistryInterface;
 use Two\Gateway\Api\Config\RepositoryInterface as ConfigRepository;
 use Two\Gateway\Service\Api\Adapter as Adapter;
@@ -39,6 +40,9 @@ class View extends OrderView
     /** @var BrandRegistryInterface */
     private $brandRegistry;
 
+    /** @var BrandOverlayRegistryInterface */
+    private $overlayRegistry;
+
     /**
      * @var Adapter
      */
@@ -48,7 +52,9 @@ class View extends OrderView
      * View constructor.
      *
      * @param ConfigRepository $configRepository
-     * @param Adapter $adapter
+     * @param BrandRegistryInterface $brandRegistry
+     * @param BrandOverlayRegistryInterface $overlayRegistry
+     * @param Adapter $apiAdapter
      * @param \Magento\Backend\Block\Widget\Context $context
      * @param \Magento\Framework\Registry $registry
      * @param \Magento\Sales\Model\Config $salesConfig
@@ -58,6 +64,7 @@ class View extends OrderView
     public function __construct(
         ConfigRepository $configRepository,
         BrandRegistryInterface $brandRegistry,
+        BrandOverlayRegistryInterface $overlayRegistry,
         Adapter $apiAdapter,
         \Magento\Backend\Block\Widget\Context $context,
         \Magento\Framework\Registry $registry,
@@ -67,6 +74,7 @@ class View extends OrderView
     ) {
         $this->configRepository = $configRepository;
         $this->brandRegistry = $brandRegistry;
+        $this->overlayRegistry = $overlayRegistry;
         $this->apiAdapter = $apiAdapter;
         parent::__construct($context, $registry, $salesConfig, $reorderHelper, $data);
     }
@@ -182,6 +190,15 @@ class View extends OrderView
     public function getMethod(): string
     {
         return $this->getOrder()->getPayment()->getMethod();
+    }
+
+    /**
+     * Whether the order was paid with a payment method of this module: the
+     * base method or a brand overlay's registered method (TWO-27628).
+     */
+    public function isTwoStackMethod(): bool
+    {
+        return $this->overlayRegistry->isTwoStackMethod($this->getMethod());
     }
 
     /**
