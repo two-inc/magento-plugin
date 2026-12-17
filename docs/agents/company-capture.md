@@ -331,12 +331,15 @@ payment's additional data, never from an address.
 ## A quote address's number must look like one
 
 A saved address or another checkout extension can leave the company name in the
-quote address's `company_id`. `readAddressFields()` in `gateway_method.js`
-therefore drops a number that has no digit or equals the company name, unless it
-is an internal `TWO:` reference (`companySearch.isPlausibleCompanyNumber()`,
-TWO-27751). The rule stays loose on purpose, because registry formats differ by
-country. With the number dropped, the address seeds no identity and starts no
-order intent, so the buyer picks their company in the search.
+quote address's `company_id`. `readAddressFields()` and `fillCompanyData()` in
+`gateway_method.js` therefore drop a number that has no digit or equals the
+company name, unless it is an internal `TWO:` reference
+(`companySearch.isPlausibleCompanyNumber()`, TWO-27751). `fillCompanyData()` is
+where the `companyData` section's changes and replay arrive too. The rule stays
+loose on purpose, because registry formats differ by country. With the number
+dropped, the address seeds no identity and starts no order intent, just as an
+address with no number does: a company already in the identity stays, and an
+empty identity leaves the buyer to pick their company in the search.
 
 ## The company relay resolves an ISO 3166-2 region to the store's own
 

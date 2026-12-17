@@ -49,6 +49,7 @@ function load() {
             identity: function () { return shippingIdentity; },
             config: function () { return null; },
             subscribeMount: function () {},
+            countryCode: function () { return ''; },
             isManualEntry: function () { return false; }
         },
         billing: billing,
@@ -87,6 +88,15 @@ describe('TWO-27751: a company name stored as the address company_id never reach
         expect(billingIdentity.companyId()).toBe('');
     });
 
+    test('a companyData change with the name as its number starts no order intent and writes no number', () => {
+        const { renderer, shippingIdentity, intents } = load();
+
+        renderer.applyCompanyData({ companyName: NAME, companyId: NAME }, { authoritative: true });
+
+        expect(intents).toEqual([]);
+        expect(shippingIdentity.companyId()).toBe('');
+    });
+
     test('control: a valid KVK on the same path still seeds the identity and starts order intent', () => {
         const { renderer, shippingIdentity, intents } = load();
 
@@ -103,7 +113,7 @@ describe('readAddressFields keeps only a plausible company number (TWO-27751)', 
     test.each([
         ['Bakkerij de Vries B.V.', 'Bakkerij de Vries B.V.', '', 'the company name stored as the number is dropped'],
         ['Bakkerij de Vries B.V.', ' bakkerij DE VRIES b.v. ', '', 'the name is dropped whatever its case and spacing'],
-        ['3M Nederland', '3M Nederland', '', 'a name holding a digit is still dropped when it is the name'],
+        ['Studio 7 B.V.', 'Studio 7 B.V.', '', 'a name holding a digit is still dropped when it is the name'],
         ['Acme', 'Acme Holding', '', 'a value with no digit is dropped'],
         ['Bakkerij de Vries B.V.', '12345678', '12345678', 'a Dutch 8-digit number is kept'],
         ['Fjord AS', '123456789', '123456789', 'a Norwegian 9-digit number is kept'],

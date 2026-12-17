@@ -814,6 +814,10 @@ define([
             console.debug({ logger: 'twoPayment.fillCompanyData', companyId, companyName });
             companyName = typeof companyName == 'string' && companyName ? companyName : '';
             companyId = typeof companyId == 'string' ? companyId : '';
+            // Every route that starts order intent from a stored company passes
+            // here, the `companyData` section's replay included, so a number
+            // that cannot be one is refused here too (TWO-27751).
+            if (!companySearch.isPlausibleCompanyNumber(companyId, companyName)) companyId = '';
             if (!companyName || !companyId) return;
             // Manual entry, a Sole trader click pending over it included, is
             // name-only capture. A number arriving here then is the quote
