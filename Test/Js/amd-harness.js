@@ -205,6 +205,9 @@ function defaultMocks() {
             formatCompanyNumber: function (value) {
                 return realCompanySearch().formatCompanyNumber(value);
             },
+            isPlausibleCompanyNumber: function (value, companyName) {
+                return realCompanySearch().isPlausibleCompanyNumber(value, companyName);
+            },
             stripBracketedToken: function (text, token) {
                 return realCompanySearch().stripBracketedToken(text, token);
             },
