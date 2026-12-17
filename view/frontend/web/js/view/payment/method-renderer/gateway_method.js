@@ -1053,6 +1053,11 @@ define([
                     if (item.attribute_code == 'department') fields.department = item.value;
                 });
             }
+            // A stored number that cannot be one is dropped, so the buyer picks
+            // their company instead of the order intent sending it (TWO-27751).
+            if (!companySearch.isPlausibleCompanyNumber(fields.companyId, fields.companyName)) {
+                fields.companyId = '';
+            }
             return fields;
         },
         /** The buyer's own fields, which belong to neither panel. */

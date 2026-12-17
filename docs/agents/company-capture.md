@@ -328,6 +328,16 @@ counts a pending Sole trader click from manual entry as manual entry, so a saved
 address arriving while the signup is up writes no number. Order placement itself reads the number only from the
 payment's additional data, never from an address.
 
+## A quote address's number must look like one
+
+A saved address or another checkout extension can leave the company name in the
+quote address's `company_id`. `readAddressFields()` in `gateway_method.js`
+therefore drops a number that has no digit or equals the company name, unless it
+is an internal `TWO:` reference (`companySearch.isPlausibleCompanyNumber()`,
+TWO-27751). The rule stays loose on purpose, because registry formats differ by
+country. With the number dropped, the address seeds no identity and starts no
+order intent, so the buyer picks their company in the search.
+
 ## The company relay resolves an ISO 3166-2 region to the store's own
 
 The company lookup answers an address region as an ISO 3166-2 code ("ES-M",
