@@ -312,6 +312,7 @@ class CustomHeadersTest extends TestCase
             'idempotency-key',
             'x-idempotency-key',
             'two-delegated-authority-token',
+            'x-two-client-metadata',
             // Proxy identity the rate limiter resolves callers through.
             'x-forwarded-for',
             'x-real-ip',

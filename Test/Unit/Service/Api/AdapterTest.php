@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Two\Gateway\Test\Unit\Service\Api;
 
+use Magento\Framework\App\ProductMetadataInterface;
 use Magento\Framework\HTTP\Client\Curl;
 use Magento\Framework\HTTP\Client\CurlFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +17,7 @@ use Two\Gateway\Api\Log\RepositoryInterface as LogRepository;
 use Two\Gateway\Model\ApiTranslator\NullApiTranslator;
 use Two\Gateway\Model\ApiTranslator\PassthroughTrait;
 use Two\Gateway\Service\Api\Adapter;
+use Two\Gateway\Service\Api\ClientMetadata;
 use Two\Gateway\Service\Api\IdempotencyKey;
 use Psr\Log\LoggerInterface;
 
@@ -934,5 +936,148 @@ class AdapterTest extends TestCase
             'fee quote' => ['POST', '/v1/pricing/order/fee', 'fee_quote_abc', 200, null, 'a fee quote is not an order write'],
             'unkeyed' => ['POST', $refund, null, 201, null, 'a write with no key has none to log'],
         ];
+    }
+
+    // ── X-Two-Client-Metadata (ABN-649) ─────────────────────────────────
+
+    /** A header the API accepts: the platform fields are required. */
+    private const METADATA = '{"plugin_name":"Magento","plugin_version":"4.2.0",'
+        . '"platform_name":"Magento Community","platform_version":"2.4.7-p3"}';
+
+    /**
+     * Given the header can be built; When a call runs, read or write; Then it
+     * carries the header, and the legacy client query params are not added.
+     *
+     * @dataProvider httpMethods
+     */
+    public function testTheClientMetadataHeaderReplacesTheQueryParams(string $method): void
+    {
+        $configRepository = $this->bareConfigRepository();
+        $configRepository->expects($this->never())->method('addVersionDataInURL');
+
+        [$headers, $urls] = $this->sendThrough($configRepository, $this->metadataReturning(self::METADATA), $method);
+
+        $this->assertSame(self::METADATA, $headers[ClientMetadata::HEADER] ?? null);
+        $this->assertSame(['https://api.two.inc/v1/order'], $urls);
+    }
+
+    /**
+     * Given the header cannot be built; When a call runs; Then it carries the
+     * query params as before, and no header.
+     *
+     * @dataProvider httpMethods
+     */
+    public function testWithoutAHeaderTheCallCarriesTheQueryParams(string $method): void
+    {
+        [$headers, $urls] = $this->sendThrough($this->paramsConfigRepository(), $this->metadataReturning(null), $method);
+
+        $this->assertArrayNotHasKey(ClientMetadata::HEADER, $headers);
+        $this->assertSame(['https://api.two.inc/v1/order?client=Magento&client_v=4.2.0'], $urls);
+    }
+
+    /**
+     * Given Magento's own version lookup throws; When a call runs through the
+     * real header builder; Then the call still goes out, with the query params.
+     */
+    public function testAThrowingVersionLookupNeverStopsTheCall(): void
+    {
+        $productMetadata = $this->createMock(ProductMetadataInterface::class);
+        $productMetadata->method('getVersion')->willThrowException(new \RuntimeException('cache down'));
+        $configRepository = $this->paramsConfigRepository();
+
+        [$headers, $urls] = $this->sendThrough(
+            $configRepository,
+            new ClientMetadata($productMetadata, $configRepository),
+            'POST'
+        );
+
+        $this->assertArrayNotHasKey(ClientMetadata::HEADER, $headers);
+        $this->assertSame(['https://api.two.inc/v1/order?client=Magento&client_v=4.2.0'], $urls);
+    }
+
+    /**
+     * Given a merchant custom header of the same name, however it got stored;
+     * Then the plugin's own header is the one sent.
+     */
+    public function testACustomHeaderCannotReplaceTheClientMetadataHeader(): void
+    {
+        $configRepository = $this->bareConfigRepository();
+        $configRepository->method('getCustomHeaders')->willReturn(['X-Two-Client-Metadata' => 'forged']);
+
+        [$headers] = $this->sendThrough($configRepository, $this->metadataReturning(self::METADATA), 'POST');
+
+        $this->assertSame(self::METADATA, $headers[ClientMetadata::HEADER] ?? null);
+        $this->assertArrayNotHasKey('X-Two-Client-Metadata', $headers, 'a differently cased row is a conflict, not a second header');
+    }
+
+    public static function httpMethods(): array
+    {
+        return ['read' => ['GET'], 'write' => ['POST']];
+    }
+
+    /**
+     * @return ConfigRepository&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function bareConfigRepository()
+    {
+        $configRepository = $this->createMock(ConfigRepository::class);
+        $configRepository->method('getCheckoutApiUrl')->willReturn('https://api.two.inc');
+        $configRepository->method('getApiKey')->willReturn('test-key');
+        return $configRepository;
+    }
+
+    /**
+     * @return ConfigRepository&\PHPUnit\Framework\MockObject\MockObject
+     */
+    private function paramsConfigRepository()
+    {
+        $configRepository = $this->bareConfigRepository();
+        $configRepository->method('addVersionDataInURL')->willReturnCallback(
+            static fn(string $url) => $url . '?client=Magento&client_v=4.2.0'
+        );
+        return $configRepository;
+    }
+
+    private function metadataReturning(?string $header): ClientMetadata
+    {
+        $clientMetadata = $this->createMock(ClientMetadata::class);
+        $clientMetadata->method('value')->willReturn($header);
+        return $clientMetadata;
+    }
+
+    /**
+     * @return array{0: array<string, string>, 1: string[]} headers sent, URLs called
+     */
+    private function sendThrough(ConfigRepository $configRepository, ClientMetadata $clientMetadata, string $method): array
+    {
+        $headers = [];
+        $urls = [];
+        $this->curl->method('getStatus')->willReturn(200);
+        $this->curl->method('getBody')->willReturn('{"id":"abc"}');
+        $this->curl->method('addHeader')->willReturnCallback(
+            function ($name, $value) use (&$headers) {
+                $headers[$name] = $value;
+            }
+        );
+        $record = function ($url) use (&$urls) {
+            $urls[] = $url;
+        };
+        $this->curl->method('post')->willReturnCallback($record);
+        $this->curl->method('get')->willReturnCallback($record);
+
+        $curlFactory = $this->createMock(CurlFactory::class);
+        $curlFactory->method('create')->willReturn($this->curl);
+        $adapter = new Adapter(
+            $configRepository,
+            $this->brandRegistry,
+            $curlFactory,
+            $this->logRepository,
+            new NullApiTranslator(),
+            $this->refusalLogger,
+            $clientMetadata
+        );
+        $adapter->execute('/v1/order', $method === 'GET' ? [] : ['amount' => 100], $method);
+
+        return [$headers, $urls];
     }
 }

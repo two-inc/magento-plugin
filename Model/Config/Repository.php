@@ -591,6 +591,16 @@ class Repository implements RepositoryInterface
     }
 
     /**
+     * The extension version reported to the API: the release version with
+     * the deployed commit appended when one resolves, e.g. `2.0.1+6f8534e`.
+     * Not on the interface, so modules implementing it are unaffected.
+     */
+    public function getReportedExtensionVersion(): ?string
+    {
+        return $this->getReportedVersion();
+    }
+
+    /**
      * @inheritDoc
      */
     public function addVersionDataInURL(string $url): string
