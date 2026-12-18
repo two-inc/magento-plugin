@@ -133,6 +133,15 @@
     <type name="Two\Gateway\Service\Api\Adapter">
         <arguments>
             <argument name="refusalLogger" xsi:type="object">Two\Gateway\Logger\ErrorLogger</argument>
+            <!-- Optional for constructor BC, so named here or DI leaves it null (ABN-649). -->
+            <argument name="clientMetadata" xsi:type="object">Two\Gateway\Service\Api\ClientMetadata</argument>
+        </arguments>
+    </type>
+    <!-- Modules that change the storefront, such as the Hyvä Checkout
+         extension, add items to `contributors` in their own di.xml. -->
+    <type name="Two\Gateway\Service\Api\ClientMetadata">
+        <arguments>
+            <argument name="contributors" xsi:type="array"/>
         </arguments>
     </type>
     <type name="Two\Gateway\Logger\ErrorLogger">

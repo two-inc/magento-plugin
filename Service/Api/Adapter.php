@@ -58,13 +58,21 @@ class Adapter
     /** @var string|null the Idempotency-Key the next write sends, see self::withIdempotencyKey() */
     private $idempotencyKey = null;
 
+    /**
+     * @var ClientMetadata|null the X-Two-Client-Metadata header (ABN-649).
+     *      Optional for constructor BC, so etc/di.xml names it; without it the
+     *      call carries the legacy `client` and `client_v` query params.
+     */
+    private $clientMetadata;
+
     public function __construct(
         ConfigRepository $configRepository,
         BrandRegistryInterface $brandRegistry,
         CurlFactory $curlFactory,
         LogRepository $logRepository,
         ApiTranslatorInterface $apiTranslator,
-        ?LoggerInterface $refusalLogger = null
+        ?LoggerInterface $refusalLogger = null,
+        ?ClientMetadata $clientMetadata = null
     ) {
         $this->configRepository = $configRepository;
         $this->brandRegistry = $brandRegistry;
@@ -72,6 +80,7 @@ class Adapter
         $this->logRepository = $logRepository;
         $this->apiTranslator = $apiTranslator;
         $this->refusalLogger = $refusalLogger;
+        $this->clientMetadata = $clientMetadata;
     }
 
     /**
@@ -202,9 +211,14 @@ class Adapter
         try {
             $mode = $modeOverride
                 ?: ($storeId !== null ? $this->configRepository->getMode($storeId) : null);
-            $url = $this->configRepository->addVersionDataInURL(
-                sprintf('%s%s', $this->configRepository->getCheckoutApiUrl($mode), $endpoint)
-            );
+            // The header names the plugin, Magento and PHP versions (ABN-649)
+            // and replaces the `client` and `client_v` query params; when it
+            // cannot be built the call carries the params as before.
+            $clientMetadata = $this->clientMetadata !== null ? $this->clientMetadata->value() : null;
+            $url = sprintf('%s%s', $this->configRepository->getCheckoutApiUrl($mode), $endpoint);
+            if ($clientMetadata === null) {
+                $url = $this->configRepository->addVersionDataInURL($url);
+            }
             $body = strtoupper($method) !== 'GET'
                 ? (empty($payload) ? '' : (string)json_encode($payload))
                 : '';
@@ -212,6 +226,9 @@ class Adapter
                 'Content-Type' => 'application/json',
                 'X-API-Key' => $apiKeyOverride ?? $this->configRepository->getApiKey($storeId),
             ];
+            if ($clientMetadata !== null) {
+                $headers[ClientMetadata::HEADER] = $clientMetadata;
+            }
             if (strtoupper($method) !== 'GET' && $this->idempotencyKey !== null) {
                 $idempotencyKey = $this->idempotencyKey;
                 $headers[IdempotencyKey::HEADER] = $idempotencyKey;
