@@ -69,32 +69,6 @@ jobs:
           echo "$skips" | jq -r '.[]
             | "::warning title=Combination NOT tested::\(.magento) / PHP \(.php) — \(.skip_reason)"'
 
-  lint:
-    name: Lint (PHP ${{ matrix.php }})
-    needs: discover-magento-matrix
-    runs-on: ${{ vars.RUNNER_STANDARD }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.discover-magento-matrix.outputs.php_lint_matrix) }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: none
-          tools: none
-      - name: Lint PHP files
-        # Test/ is excluded — tests are dev-only and use newer syntax
-        # than the merchant runtime. The phpunit matrix already
-        # exercises Test/ on the supported PHP minors.
-        run: |
-          find . -name '*.php' \
-            -not -path './vendor/*' \
-            -not -path './node_modules/*' \
-            -not -path './Test/*' \
-            -print0 | xargs -0 -n1 -P4 php -l > /dev/null
-
   debrand-grep:
     name: Debrand grep
     runs-on: ${{ vars.RUNNER_STANDARD }}
@@ -147,58 +121,17 @@ jobs:
           path: coverage.xml
           if-no-files-found: warn
 
-  phpstan:
-    name: PHPStan (PHP ${{ matrix.php }}, Magento ${{ matrix.magento }})
-    needs: discover-magento-matrix
-    runs-on: ${{ vars.RUNNER_STANDARD }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.discover-magento-matrix.outputs.matrix) }}
-    steps:
-      # The matrix carries only runnable combos (see discover-magento-matrix),
-      # so every leg here is a real test — a green leg means "tested".
-      - uses: actions/checkout@v7
-
-      - name: Start Magento docker container
+      - name: Lint PHP files
+        if: always()
+        # Test/ is excluded — tests are dev-only and use newer syntax
+        # than the merchant runtime. The phpunit matrix already
+        # exercises Test/ on the supported PHP minors.
         run: |
-          docker run --detach --name magento-project-community-edition \
-            europe-north1-docker.pkg.dev/two-artifacts/docker/michielgerritsen/magento-project-community-edition:${{ matrix.php_image }}-magento${{ matrix.magento }}
-
-      - name: Check the image runs the latest PHP patch
-        # TWO-27174: warns when the image is behind php.net's newest patch for
-        # its PHP minor, however long; never fails the leg.
-        run: |
-          ./dev/check-php-patch.sh magento-project-community-edition \
-            europe-north1-docker.pkg.dev/two-artifacts/docker/michielgerritsen/magento-project-community-edition:${{ matrix.php_image }}-magento${{ matrix.magento }}
-
-      - name: Upload tracked source into container
-        # Ship only tracked files — avoids leaking .git/, dotfiles,
-        # or any untracked working-tree state into the CI container.
-        # `git ls-files | tar` is preferred over `git archive` here
-        # because the latter honours .gitattributes export-ignore
-        # and would strip phpstan.neon / phpunit.xml / Test/ which CI
-        # needs but the release zip does not.
-        run: |
-          docker exec magento-project-community-edition mkdir -p /data/extensions/magento-plugin
-          git ls-files -z | tar --null -cf - -T - | docker exec -i magento-project-community-edition tar -x -C /data/extensions/magento-plugin
-
-      - name: Install extension from uploaded source
-        run: |
-          docker exec magento-project-community-edition \
-            composer config repositories.local path '/data/extensions/*'
-          docker exec magento-project-community-edition \
-            composer require 'two-inc/magento2:*@dev' --no-plugins
-
-      - name: Activate extension
-        run: |
-          docker exec magento-project-community-edition ./retry \
-            "php bin/magento module:enable Two_Gateway && php bin/magento setup:upgrade && php bin/magento setup:di:compile"
-
-      - name: Run PHPStan
-        run: |
-          docker exec magento-project-community-edition /bin/bash -c \
-            "./vendor/bin/phpstan analyse --no-progress -c /data/extensions/*/phpstan.neon /data/extensions"
+          find . -name '*.php' \
+            -not -path './vendor/*' \
+            -not -path './node_modules/*' \
+            -not -path './Test/*' \
+            -print0 | xargs -0 -n1 -P4 php -l > /dev/null
 
   di-compile:
     name: DI compile (PHP ${{ matrix.php }}, Magento ${{ matrix.magento }})
@@ -359,6 +292,12 @@ jobs:
           docker exec magento-project-community-edition \
             php /data/extensions/magento-plugin/Test/Integration/order-term-wire-probe.php
 
+      - name: Run PHPStan
+        if: always()
+        run: |
+          docker exec magento-project-community-edition /bin/bash -c \
+            "./vendor/bin/phpstan analyse --no-progress -c /data/extensions/*/phpstan.neon /data/extensions"
+
   # Merchant-upgrade smoke: install the latest released version from the PREVIOUS
   # major (currently 1.16.2), then composer-require this branch's HEAD and re-run
   # di:compile — proves the cross-major vanilla merchant upgrade (1.x -> 2.x) lands
@@ -509,7 +448,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "20"
+          cache: "npm"
       - run: npm ci --no-audit --no-fund
       - run: npm run test:js
