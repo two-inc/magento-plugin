@@ -47,6 +47,7 @@ class CustomHeaders extends Value
         'idempotency-key',
         'x-idempotency-key',
         'two-delegated-authority-token',
+        'x-two-client-metadata',
         'x-forwarded-for',
         'x-real-ip',
         'connection',

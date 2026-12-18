@@ -14,6 +14,10 @@ holds the same digest for its copy. **Two matching digests are the parity
 check**; two different ones are the drift, and comparing them is the one thing
 either repo can do alone (TWO-25503).
 
+A row's label arrives as HTML. Only the match's `<mark>`/`<b>` pair becomes an
+element; every other token is entity-decoded once and inserted as text, so the
+buyer reads "&", never "&amp;", and a decoded tag stays text (TWO-27368).
+
 **A change to shared panel behaviour is TWO edits in ONE change set**: edit here,
 apply the identical edit there, re-run both JS suites, and move both digests.
 Re-copying the whole file is NOT a way to re-sync: once the copies differ it
@@ -323,6 +327,19 @@ one `isManualEntry()`, which
 counts a pending Sole trader click from manual entry as manual entry, so a saved
 address arriving while the signup is up writes no number. Order placement itself reads the number only from the
 payment's additional data, never from an address.
+
+## A quote address's number must look like one
+
+A saved address or another checkout extension can leave the company name in the
+quote address's `company_id`. `readAddressFields()` and `fillCompanyData()` in
+`gateway_method.js` therefore drop a number that has no digit or equals the
+company name, unless it is an internal `TWO:` reference
+(`companySearch.isPlausibleCompanyNumber()`, TWO-27751). `fillCompanyData()` is
+where the `companyData` section's changes and replay arrive too. The rule stays
+loose on purpose, because registry formats differ by country. With the number
+dropped, the address seeds no identity and starts no order intent, just as an
+address with no number does: a company already in the identity stays, and an
+empty identity leaves the buyer to pick their company in the search.
 
 ## The company relay resolves an ISO 3166-2 region to the store's own
 

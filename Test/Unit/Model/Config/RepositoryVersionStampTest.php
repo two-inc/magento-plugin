@@ -87,6 +87,35 @@ class RepositoryVersionStampTest extends TestCase
         $this->assertStringContainsString('client=Magento', $url);
     }
 
+    public function testBrandOverlayReportsCoreVersion(): void
+    {
+        // ABN-649: a brand overlay (payment code `abn_payment`) declares no
+        // `payment/abn_payment/version`. The version is core's, so it must be
+        // read from `payment/two_payment/version` whatever the brand.
+        $this->scopeConfig->method('getValue')->willReturnCallback(
+            static fn (string $path) => $path === 'payment/two_payment/version' ? '4.2.0' : null
+        );
+        $brand = $this->createMock(BrandRegistryInterface::class);
+        $brand->method('getCode')->willReturn('abn_payment');
+        $provenance = $this->createMock(Provenance::class);
+        $provenance->method('commitForModule')->willReturn('');
+
+        $repository = new Repository(
+            $this->scopeConfig,
+            $this->createMock(EncryptorInterface::class),
+            $this->createMock(UrlInterface::class),
+            $this->createMock(ProductMetadataInterface::class),
+            $this->createMock(TaxCalculation::class),
+            $brand,
+            $this->createMock(\Two\Gateway\Service\Merchant\SettingsProvider::class),
+            $provenance,
+            $this->createMock(LogRepository::class)
+        );
+
+        $this->assertSame('4.2.0', $repository->getReportedExtensionVersion());
+        $this->assertSame('4.2.0', $repository->getExtensionDBVersion());
+    }
+
     public function testDbVersionStaysUnstamped(): void
     {
         // getExtensionDBVersion() is the schema/release version callers

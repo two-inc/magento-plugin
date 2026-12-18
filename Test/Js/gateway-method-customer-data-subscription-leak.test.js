@@ -350,17 +350,17 @@ describe('fillCompanyData() in-flight guard (TWO-25347 belt-and-braces)', () => 
         // Company A selected — request A fires and is left hanging. The buyer
         // changes their mind before it settles; the guard is keyed per-company,
         // so B is not deduped against A's still-open request.
-        ctx.fillCompanyData({ companyName: 'Company A', companyId: 'aaa' });
-        ctx.fillCompanyData({ companyName: 'Company B', companyId: 'bbb' });
+        ctx.fillCompanyData({ companyName: 'Company A', companyId: '11111111' });
+        ctx.fillCompanyData({ companyName: 'Company B', companyId: '22222222' });
 
-        deferreds['aaa']._always();
-        deferreds['aaa']._done({ approved: true });
+        deferreds['11111111']._always();
+        deferreds['11111111']._done({ approved: true });
 
         expect(processed).toEqual([]);
 
         // B's own response landing normally still works.
-        deferreds['bbb']._always();
-        deferreds['bbb']._done({ approved: true });
+        deferreds['22222222']._always();
+        deferreds['22222222']._done({ approved: true });
 
         expect(processed).toEqual([{ company: 'Company B', response: { approved: true } }]);
     });

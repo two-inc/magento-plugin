@@ -795,6 +795,30 @@ define([
     }
 
     /**
+     * Whether a stored company number can be an organisation number at all
+     * (TWO-27751). A saved address or another checkout extension can leave the
+     * company NAME in the address's `company_id`, and the order intent then
+     * sends that name as the organisation number.
+     *
+     * Deliberately loose, because registries differ by country (8-digit NL,
+     * `SC123456` GB, `HRB 12345` DE). A value fails only when it has no digit
+     * or is the company name itself. An internal `TWO:` reference passes
+     * without either check.
+     *
+     * @param {*} value stored organisation number
+     * @param {*} companyName the company name stored beside it
+     * @returns {boolean}
+     */
+    function isPlausibleCompanyNumber(value, companyName) {
+        const text = value === null || value === undefined ? '' : String(value).trim();
+        if (!text) return false;
+        if (text.toUpperCase().indexOf(HIDDEN_COMPANY_NUMBER_PREFIX) === 0) return true;
+        if (!/\d/.test(text)) return false;
+        const name = companyName === null || companyName === undefined ? '' : String(companyName).trim();
+        return text.toLowerCase() !== name.toLowerCase();
+    }
+
+    /**
      * @param {string} token
      * @returns {string} the token, safe to embed in a RegExp
      */
@@ -1118,6 +1142,7 @@ define([
         /** @see formatCompanyNumber */
         HIDDEN_COMPANY_NUMBER_PREFIX: HIDDEN_COMPANY_NUMBER_PREFIX,
         formatCompanyNumber: formatCompanyNumber,
+        isPlausibleCompanyNumber: isPlausibleCompanyNumber,
         stripBracketedToken: stripBracketedToken,
         escapeForRegExp: escapeForRegExp,
         currentAddressFormCountry: currentAddressFormCountry,

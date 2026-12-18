@@ -526,12 +526,18 @@ class Repository implements RepositoryInterface
     }
 
     /**
-     * Extension version as recorded in config (`payment/<code>/version`),
-     * with no provenance suffix. This is the release line only.
+     * Extension version as recorded in config, with no provenance suffix.
+     * This is the release line only.
+     *
+     * Read from core's own `payment/two_payment/version`, never the brand's
+     * `payment/<code>/version`: the version belongs to this module, which
+     * declares it in its config.xml, and a brand overlay (ABN's
+     * `abn_payment`) does not declare one. Reading the brand path left
+     * every overlay shop reporting no plugin version (ABN-649).
      */
     private function getConfiguredVersion()
     {
-        return $this->getConfig($this->path('version'));
+        return $this->getConfig(self::XML_PATH_VERSION);
     }
 
     /**
@@ -588,6 +594,16 @@ class Repository implements RepositoryInterface
         $version = $this->getConfiguredVersion();
 
         return $version === null ? null : (string)$version;
+    }
+
+    /**
+     * The extension version reported to the API: the release version with
+     * the deployed commit appended when one resolves, e.g. `2.0.1+6f8534e`.
+     * Not on the interface, so modules implementing it are unaffected.
+     */
+    public function getReportedExtensionVersion(): ?string
+    {
+        return $this->getReportedVersion();
     }
 
     /**

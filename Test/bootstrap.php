@@ -33,6 +33,9 @@ if (!interface_exists(\Magento\Store\Model\ScopeInterface::class)) {
 if (!interface_exists(\Magento\Framework\App\Config\ScopeConfigInterface::class)) {
     require_once __DIR__ . '/Stubs/ScopeConfigInterface.php';
 }
+if (!interface_exists(\Magento\Framework\App\ProductMetadataInterface::class)) {
+    require_once __DIR__ . '/Stubs/ProductMetadataInterface.php';
+}
 if (!class_exists(\Magento\Framework\App\Config\Initial::class)) {
     require_once __DIR__ . '/Stubs/InitialConfig.php';
 }
@@ -157,6 +160,10 @@ require_once __DIR__ . '/Stubs/OrderViewToolbar.php';
 // Service/Invoice/UploadService.php and Cron/ProcessInvoiceUploads.php;
 // per-symbol guards live inside the stub file.
 require_once __DIR__ . '/Stubs/InvoiceUpload.php';
+
+// Order cancel service and cart repository, for closing an order and
+// restoring its cart (TWO-27389).
+require_once __DIR__ . '/Stubs/OrderClose.php';
 
 // Config\Structure\Converter (real convert() signature), Module\Dir (real
 // getDir() + MODULE_ETC_DIR) and Psr\Log\LoggerInterface (real PSR-3

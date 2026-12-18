@@ -73,6 +73,31 @@ page load, a checkout render past the verdict cache, or a judged save), a key Tw
 could not judge replaces the stored one as before. The window is short, since any
 of those seeds the slot, and is accepted rather than guessing a verdict.
 
+**The live key check uses the environment chosen on the form, saved or not**
+(TWO-27303), as the save does. `api-key-verify.js` posts the Environment
+dropdown's current value with the typed key, and checks the key again when the
+dropdown changes. It finds the dropdown by the key field's html id with
+`api_key` swapped for `mode`, so Two's section and a brand's both work.
+`VerifyApiKey` accepts only a mode the dropdown offers at that scope
+(`EnvironmentMode::isSaveAllowed()`, as the save); anything else checks against
+the saved environment.
+
+With no key typed, it posts `stored=1` whenever the environment or either "Use
+Default"/"Use Website" box differs from what the page loaded with. `VerifyApiKey`
+then checks the saved key itself, never returns it, and returns only the
+verdict, not the merchant. A half-typed key in changed choices shows no verdict
+and sends nothing.
+
+A ticked box posts `mode_inherit=1` or `key_inherit=1` instead of the field's
+value. Core's `toggleValueElements()` only disables the field, keeping its
+value, and the save uses the parent scope's value. `VerifyApiKey` reads that
+value from the scope `CredentialsSave::parentScope()` names, the same one the
+save reads.
+
+When the key it reads is empty, `VerifyApiKey` returns the not-configured
+verdict ("API key is missing") without asking Two, because the save then stops
+at "Enter an API key.". A store id the shop does not know returns `skipped`.
+
 "Use Default" on either half at a website or store view is a change of that half
 to the parent scope's value (a website's from the default scope, a store view's
 from its website), judged by the same rule. Core deletes an inherited field's row
@@ -283,12 +308,12 @@ an import cannot bypass any of them:
     before a final newline and would let exactly the worst byte through.
     A value is trimmed of spaces and tabs ONLY, so a stray control byte
     survives to be named rather than silently stripped.
--   **23 header names are reserved**, matched case-insensitively and
+-   **24 header names are reserved**, matched case-insensitively and
     exactly (a prefix like `X-Upgrade-Path` is the merchant's to use).
     Five groups: names the integration sets itself (`host`,
     `content-type`, `content-length`, `accept`, `accept-language`,
     `x-api-key`, `idempotency-key`, `x-idempotency-key`,
-    `two-delegated-authority-token`); the proxy identity the
+    `two-delegated-authority-token`, `x-two-client-metadata`); the proxy identity the
     checkout rate limiter resolves callers through (`x-forwarded-for`,
     `x-real-ip`); RFC 7230 hop-by-hop headers, which govern connection
     handling rather than request content so a value here malforms the call
@@ -345,6 +370,32 @@ whatever the outcome and the debug setting. The key also appears in the
 refusal and transport failure lines and, with debug logging on, in the
 request headers (where it is not redacted). `idempotency-key` and `x-idempotency-key` are reserved names in the
 custom-header table, so no stored row can replace or shadow it.
+
+## Every call names the shop's versions in X-Two-Client-Metadata
+
+Every call the adapter sends carries `X-Two-Client-Metadata` (TWO-27240,
+ABN-649), built by `Service\Api\ClientMetadata`: compact JSON with
+`plugin_name` (`Magento`, today's `client` value, so the API's client name and
+the reports on it do not change), `plugin_version` (the reported version, with
+the deployed commit), `platform_name` and `platform_version` (Magento's
+edition and version) and `runtime_name` and `runtime_version` (PHP). It
+replaces the `client` and `client_v` query params on server-side calls. The
+browser never sends it, so a shop's Magento and PHP versions are not
+published to buyers.
+
+The API answers a header that breaks its rules with a 400 on every endpoint,
+so `ClientMetadata` re-checks every value against the API's rule (1 to 64
+printable ASCII characters, no space at either end) and leaves out any that
+fails. Without a usable platform name and version, or over the API's 1 KB
+limit, there is no header and the call carries the query params instead.
+
+A module that changes the storefront adds fields through
+`Api\ClientMetadataContributorInterface`, or a public `getClientMetadata()`
+method alone where it must also install next to an older core, registered
+under the `contributors` argument of `ClientMetadata` in its own `di.xml`:
+the Hyvä Checkout extension adds `theme_*` and `checkout_*`. A contributor
+cannot replace a core field, and one that throws adds nothing. `x-two-client-metadata` is a reserved name
+in the custom-header table.
 
 **A browser-ticked header must already be allowed by the API on
 browser-originated calls**, or the one direct call the browser makes
